@@ -7,6 +7,8 @@
 <meta name="description" content="Five questions about how your team reviews work. Returns a category of AI coding agent (terminal, editor or remote), the reasons, and what to ask any vendor. No product ranking.">
 <!-- Prototype that quotes a CTAIO article: keep it out of the index so it never competes with the source page. -->
 <meta name="robots" content="noindex">
+<!-- Empty icon: stops the browser asking for /favicon.ico, which 404s on a project page. -->
+<link rel="icon" href="data:,">
 <style>
   :root { --bg:#fbfaf8; --fg:#1c1b19; --muted:#5f5b54; --line:#dcd8d0; --card:#ffffff; --accent:#0b5d51; --warn:#8a4b00; --warnbg:#fff4e0; }
   @media (prefers-color-scheme: dark) {
@@ -136,7 +138,7 @@
     out.hidden = false;
     var cat = P.CATEGORIES[r.primary], second = P.CATEGORIES[r.second];
 
-    add(out, add(el('h2', 'Start with: ' + cat.name),
+    add(out, add(el('h2', 'Start with: ' + cat.name), ' ',
       el('span', r.fit === 'clean' ? 'clean fit' : 'fits, with a gap to close first', 'badge' + (r.fit === 'gap' ? ' gap' : ''))));
     add(out, add(el('p'), quote(cat.what)));
 
