@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which kind of coding agent fits your team? A category picker</title>
+<meta name="description" content="Five questions about how your team reviews work. Returns a category of AI coding agent (terminal, editor or remote), the reasons, and what to ask any vendor. No product ranking.">
+<!-- Prototype that quotes a CTAIO article: keep it out of the index so it never competes with the source page. -->
+<meta name="robots" content="noindex">
+<style>
+  :root { --bg:#fbfaf8; --fg:#1c1b19; --muted:#5f5b54; --line:#dcd8d0; --card:#ffffff; --accent:#0b5d51; --warn:#8a4b00; --warnbg:#fff4e0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151514; --fg:#ecebe7; --muted:#a8a49b; --line:#35332f; --card:#1e1d1b; --accent:#6fd3c2; --warn:#ffc46b; --warnbg:#33270f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:44rem; margin:0 auto; padding:1.5rem 1rem 4rem; }
+  h1 { font-size:1.7rem; line-height:1.2; margin:.5rem 0 .4rem; }
+  h2 { font-size:1.3rem; margin:0 0 .3rem; }
+  h3 { font-size:.82rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:1.5rem 0 .4rem; }
+  p { margin:.4rem 0; }
+  a { color:var(--accent); }
+  .lede, .small { color:var(--muted); }
+  .small { font-size:.88rem; }
+  fieldset { border:1px solid var(--line); border-radius:10px; background:var(--card); margin:1rem 0; padding:.7rem .9rem .8rem; }
+  legend { font-weight:600; padding:0 .35rem; }
+  label { display:flex; gap:.55rem; align-items:flex-start; padding:.5rem .35rem; border-radius:6px; cursor:pointer; }
+  label:hover { background:color-mix(in srgb, var(--accent) 9%, transparent); }
+  input[type=radio] { margin-top:.3rem; accent-color:var(--accent); flex:none; }
+  #result { border-top:2px solid var(--fg); margin-top:2rem; padding-top:1.2rem; }
+  .badge { display:inline-block; font-size:.78rem; font-weight:600; padding:.12rem .55rem; border-radius:99px; border:1px solid var(--accent); color:var(--accent); vertical-align:middle; margin-left:.4rem; }
+  .badge.gap { border-color:var(--warn); color:var(--warn); }
+  .warn { background:var(--warnbg); border-left:4px solid var(--warn); padding:.6rem .8rem; border-radius:4px; margin:.6rem 0; }
+  q { font-style:italic; }
+  ul, ol { padding-left:1.25rem; margin:.3rem 0; }
+  li { margin:.45rem 0; }
+  .pts { font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap; }
+  .tag { font-size:.75rem; border:1px solid var(--line); border-radius:4px; padding:0 .3rem; color:var(--muted); white-space:nowrap; }
+  .first { border-left:3px solid var(--accent); padding-left:.6rem; margin-left:-.6rem; }
+  .share { display:flex; gap:.5rem; margin-top:.4rem; }
+  .share input { flex:1; min-width:0; font:inherit; font-size:.85rem; padding:.45rem .55rem; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); }
+  button { font:inherit; padding:.45rem .9rem; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:var(--bg); cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); }
+  footer { margin-top:3rem; border-top:1px solid var(--line); padding-top:1rem; }
+</style>
+</head>
+<body>
+<main>
+  <p class="small">Unofficial prototype for <a href="https://ctaio.dev/">ctaio.dev</a></p>
+  <h1>Which kind of coding agent fits your team?</h1>
+  <p class="lede">Five questions about how you review work. You get a category, not a product: the framework is from
+    <a id="src" href="https://ctaio.dev/en/agentic-ai/ai-coding-agents/">Stop comparing AI coding agents by model quality</a>,
+    which deliberately has no feature grid and no ranking. This page turns its sequence into something you can answer and share.</p>
+
+  <form id="q" autocomplete="off"></form>
+  <p id="progress" class="small" aria-live="polite"></p>
+  <noscript><p class="warn">This picker needs JavaScript. The article it is built on does not: read it at the link above.</p></noscript>
+
+  <section id="result" aria-live="polite" hidden></section>
+
+  <footer class="small">
+    <p>Quoted sentences are word for word from the article and are checked against the live page by <code>test.js --quotes</code>.
+      Weights and anything tagged <span class="tag">interpretation</span> are this tool's reading, not the author's:
+      they sit in one table in <a href="picker.js">picker.js</a>.</p>
+    <p>One static page and one script. No tracking, no cookies, no network requests after load. Your answers stay in the URL.</p>
+  </footer>
+</main>
+
+<script src="picker.js"></script>
+<script>
+(function () {
+  'use strict';
+  var P = window.Picker;
+  var form = document.getElementById('q');
+  var out = document.getElementById('result');
+  var progress = document.getElementById('progress');
+  var LABEL = { terminal: 'terminal', editor: 'editor', remote: 'remote' };
+
+  // Everything is built with textContent, so nothing from the URL is ever parsed as HTML.
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text != null) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function quote(text) {
+    var n = el('q', text);
+    n.setAttribute('cite', P.SOURCE);
+    return n;
+  }
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null) continue;
+      parent.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    }
+    return parent;
+  }
+  function signed(n) { return (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n); }
+
+  P.QUESTIONS.forEach(function (q, i) {
+    var fs = el('fieldset');
+    add(fs, el('legend', (i + 1) + '. ' + q.label));
+    q.options.forEach(function (o) {
+      var input = el('input');
+      input.type = 'radio'; input.name = q.key; input.value = o[0];
+      add(fs, add(el('label'), input, el('span', o[1])));
+    });
+    form.appendChild(fs);
+  });
+
+  function read() {
+    var a = {};
+    P.QUESTIONS.forEach(function (q) {
+      var c = form.querySelector('input[name="' + q.key + '"]:checked');
+      if (c) a[q.key] = c.value;
+    });
+    return a;
+  }
+  function write(a) {
+    P.QUESTIONS.forEach(function (q) {
+      form.querySelectorAll('input[name="' + q.key + '"]').forEach(function (i) { i.checked = (i.value === a[q.key]); });
+    });
+  }
+
+  function render(a) {
+    var r = P.recommend(a);
+    out.textContent = '';
+    if (!r) {
+      out.hidden = true;
+      var n = Object.keys(a).length;
+      progress.textContent = n ? n + ' of ' + P.QUESTIONS.length + ' answered. The result appears after the last one.' : '';
+      return;
+    }
+    progress.textContent = '';
+    out.hidden = false;
+    var cat = P.CATEGORIES[r.primary], second = P.CATEGORIES[r.second];
+
+    add(out, add(el('h2', 'Start with: ' + cat.name),
+      el('span', r.fit === 'clean' ? 'clean fit' : 'fits, with a gap to close first', 'badge' + (r.fit === 'gap' ? ' gap' : ''))));
+    add(out, add(el('p'), quote(cat.what)));
+
+    if (r.contradiction) add(out, add(el('p', null, 'warn'), r.contradiction.text + ' ', quote(r.contradiction.quote)));
+    if (r.gaps.length) {
+      add(out, el('h3', 'Close this first'));
+      var gl = el('ul');
+      r.gaps.forEach(function (g) { add(gl, add(el('li'), 'Your answer works against this category: ', quote(g.quote))); });
+      add(out, gl);
+    }
+
+    add(out, el('h3', 'Why'));
+    var wl = el('ul');
+    r.fired.forEach(function (rule) {
+      var parts = Object.keys(rule.pts).map(function (c) { return signed(rule.pts[c]) + ' ' + LABEL[c]; }).join(', ');
+      var li = add(el('li'), el('span', parts, 'pts'), ' \u00b7 ');
+      if (rule.quote) add(li, quote(rule.quote));
+      else add(li, el('span', 'interpretation', 'tag'), ' ' + rule.note);
+      add(wl, li);
+    });
+    add(out, wl);
+    add(out, el('p', 'Tally: ' + r.ranked.map(function (c) { return P.CATEGORIES[c].name + ' ' + signed(r.scores[c]); }).join('  \u00b7  '), 'small'));
+
+    add(out, el('h3', 'The cost you are accepting'));
+    add(out, add(el('p'), quote(cat.cost)));
+
+    add(out, el('h3', 'Your second tool: ' + second.name));
+    add(out, add(el('p'), quote('Run two.'), ' ', quote(P.NEXT_STEPS[2].detail), '. Its cost: ', quote(second.cost)));
+
+    add(out, el('h3', 'Ask this of any product in the category'));
+    var al = el('ol');
+    P.AXES.forEach(function (ax) {
+      var li = add(el('li', null, ax.key === cat.firstAxis ? 'first' : ''), el('strong', ax.name + '. '), quote(ax.ask));
+      if (ax.detail) add(li, ' ', quote(ax.detail));
+      if (ax.weight) add(li, ' (', quote(ax.weight), ')');
+      if (ax.key === cat.firstAxis) add(li, ' ', el('span', 'ask first for ' + cat.name.toLowerCase(), 'tag'));
+      add(al, li);
+    });
+    add(out, al);
+
+    add(out, el('h3', 'Before you commit'));
+    var nl = el('ul');
+    P.NEXT_STEPS.slice(0, 2).forEach(function (s) { add(nl, add(el('li'), el('strong', s.head + ' '), quote(s.detail))); });
+    add(out, nl);
+
+    add(out, el('h3', 'Share this result'));
+    var box = el('input'); box.readOnly = true; box.value = location.href; box.setAttribute('aria-label', 'Link to this result');
+    var copy = el('button', 'Copy link'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      box.select();
+      var done = function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy link'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, function () { document.execCommand('copy'); done(); });
+      else { document.execCommand('copy'); done(); }
+    });
+    var reset = el('button', 'Start over', 'ghost'); reset.type = 'button';
+    reset.addEventListener('click', function () { form.reset(); history.replaceState(null, '', location.pathname); render({}); scrollTo(0, 0); });
+    add(out, add(el('div', null, 'share'), box, copy, reset));
+    add(out, add(el('p', null, 'small'), 'Source: ', (function () { var s = el('a', 'the full article on ctaio.dev'); s.href = P.SOURCE; return s; })()));
+  }
+
+  form.addEventListener('change', function () {
+    var a = read();
+    if (P.isValid(a)) history.replaceState(null, '', '#' + P.encode(a));
+    render(a);
+  });
+  function fromHash() {
+    var a = P.decode(location.hash);
+    if (a) { write(a); render(a); }
+  }
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>
